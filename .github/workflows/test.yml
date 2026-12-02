@@ -7,14 +7,16 @@ on:
     paths:
       - '**.go'
       - 'go.*'
-      - '.github/workflows/main.yml'
+      - 'Makefile'
+      - '.github/workflows/test.yml'
   pull_request:
     branches:
       - main
     paths:
       - '**.go'
       - 'go.*'
-      - '.github/workflows/main.yml'
+      - 'Makefile'
+      - '.github/workflows/test.yml'
 
 permissions: {}
 
@@ -54,7 +56,9 @@ jobs:
           path: |
             ~/.cache/golangci-lint
             ~/go/bin
-          key: golangci-lint-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('.golangci.yml') }}
+          # Makefile contains GOLANGCI_LINT_VERSION, so the cache must be invalidated when it changes.
+          # Otherwise the stale binary is restored and re-downloaded on every run, while the cache is never updated.
+          key: golangci-lint-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('.golangci.yml', 'Makefile') }}
 
       - name: Run check-all
         run: |
