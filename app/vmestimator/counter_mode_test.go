@@ -35,7 +35,7 @@ streams:
   mode: counter
 `, false)
 
-	// gauge and counter streams with the same labels, group_by, interval and filter produce different series
+	// gauge and counter streams with the same labels, group_by, interval and filter produce identical series
 	f(`
 streams:
 - group_by: [job]
@@ -43,6 +43,17 @@ streams:
 - group_by: [job]
   interval: 24h
   mode: counter
+`, true)
+
+	// a static label tells gauge and counter streams apart
+	f(`
+streams:
+- group_by: [job]
+  interval: 24h
+- group_by: [job]
+  interval: 24h
+  mode: counter
+  labels: {mode: counter}
 `, false)
 
 	// explicit gauge mode equals the default one
@@ -74,7 +85,7 @@ streams:
   calculate_churn: true
 `, true)
 
-	// estimates of counter streams have their own metric name, so a static mode label doesn't clash
+	// mode is not a reserved static label name
 	f(`
 streams:
 - labels: {mode: "a"}
@@ -142,17 +153,17 @@ func TestCounterModeEstimate(t *testing.T) {
 	defer e.stop()
 
 	insert(e, 0, 100, "foo")
-	assertMetricsSame(t, "", `cardinality_count_estimate{interval="24h0m0s",filter="",group_by_keys="__global__"} 100`, write(e))
+	assertMetricsSame(t, "", `cardinality_estimate{interval="24h0m0s",filter="",group_by_keys="__global__"} 100`, write(e))
 
 	// the estimate only grows between resets: already seen series are not counted again
 	insert(e, 50, 150, "foo")
-	assertMetricsSame(t, "", `cardinality_count_estimate{interval="24h0m0s",filter="",group_by_keys="__global__"} 150`, write(e))
+	assertMetricsSame(t, "", `cardinality_estimate{interval="24h0m0s",filter="",group_by_keys="__global__"} 150`, write(e))
 
 	// at the boundary all buckets reset at once, with no previous generation kept
 	resetBuckets(e)
-	assertMetricsSame(t, "", `cardinality_count_estimate{interval="24h0m0s",filter="",group_by_keys="__global__"} 0`, write(e))
+	assertMetricsSame(t, "", `cardinality_estimate{interval="24h0m0s",filter="",group_by_keys="__global__"} 0`, write(e))
 	insert(e, 100, 110, "foo")
-	assertMetricsSame(t, "", `cardinality_count_estimate{interval="24h0m0s",filter="",group_by_keys="__global__"} 10`, write(e))
+	assertMetricsSame(t, "", `cardinality_estimate{interval="24h0m0s",filter="",group_by_keys="__global__"} 10`, write(e))
 
 	// group stream
 	ge, err := newEstimator(EstimatorConfig{Interval: 24 * time.Hour, Buckets: 4, GroupBy: []string{"__name__"}, GroupLimit: 100, MinCardinality: -1, Mode: modeCounter})
@@ -164,9 +175,9 @@ func TestCounterModeEstimate(t *testing.T) {
 	insert(ge, 0, 20, "foo")
 	insert(ge, 0, 30, "bar")
 	assertMetricsSame(t, "", `
-cardinality_count_estimate{interval="24h0m0s",filter="",group_by_keys="__name__",group_by_values="foo",by__name__="foo"} 20
-cardinality_count_estimate{interval="24h0m0s",filter="",group_by_keys="__name__",group_by_values="bar",by__name__="bar"} 30
-cardinality_count_estimate{interval="24h0m0s",filter="",group_by_keys="__group__",group_by_values="__name__"} 2
+cardinality_estimate{interval="24h0m0s",filter="",group_by_keys="__name__",group_by_values="foo",by__name__="foo"} 20
+cardinality_estimate{interval="24h0m0s",filter="",group_by_keys="__name__",group_by_values="bar",by__name__="bar"} 30
+cardinality_estimate{interval="24h0m0s",filter="",group_by_keys="__group__",group_by_values="__name__"} 2
 vmestimator_estimator_group_limit{interval="24h0m0s",filter="",mode="counter",group_by_keys="__group__",group_by_values="__name__"} 100
 `, write(ge))
 
@@ -174,8 +185,8 @@ vmestimator_estimator_group_limit{interval="24h0m0s",filter="",mode="counter",gr
 	resetBuckets(ge)
 	insert(ge, 0, 5, "foo")
 	assertMetricsSame(t, "", `
-cardinality_count_estimate{interval="24h0m0s",filter="",group_by_keys="__name__",group_by_values="foo",by__name__="foo"} 5
-cardinality_count_estimate{interval="24h0m0s",filter="",group_by_keys="__group__",group_by_values="__name__"} 1
+cardinality_estimate{interval="24h0m0s",filter="",group_by_keys="__name__",group_by_values="foo",by__name__="foo"} 5
+cardinality_estimate{interval="24h0m0s",filter="",group_by_keys="__group__",group_by_values="__name__"} 1
 vmestimator_estimator_group_limit{interval="24h0m0s",filter="",mode="counter",group_by_keys="__group__",group_by_values="__name__"} 100
 `, write(ge))
 	if size := ge.groupSize.totalSize(); size != 1 {
@@ -186,6 +197,7 @@ vmestimator_estimator_group_limit{interval="24h0m0s",filter="",mode="counter",gr
 func TestCounterModeEstimatorID(t *testing.T) {
 	gauge := estimatorID(nil, []string{"__name__"}, 24*time.Hour, "", "")
 	counter := estimatorID(nil, []string{"__name__"}, 24*time.Hour, "", modeCounter)
+	// snapshots of gauge and counter streams must not be merged, e.g. while nodes run different configs during a rollout
 	if gauge == counter {
 		t.Fatalf("gauge and counter streams must have different ids; got %q", gauge)
 	}
@@ -224,7 +236,7 @@ func TestCounterModeSnapshotTransfer(t *testing.T) {
 	if err := ss.writeMetrics(buf); err != nil {
 		t.Fatalf("cannot write metrics: %s", err)
 	}
-	assertMetricsSame(t, "", `cardinality_count_estimate{interval="24h0m0s",filter="",group_by_keys="__global__"} 42`, buf.String())
+	assertMetricsSame(t, "", `cardinality_estimate{interval="24h0m0s",filter="",group_by_keys="__global__"} 42`, buf.String())
 
 	// snapshots from older vmestimator versions have no Mode field and are decoded as gauges
 	type oldSnapshot struct {
@@ -246,8 +258,10 @@ func TestCounterModeSnapshotTransfer(t *testing.T) {
 	if err := ss.writeMetrics(buf); err != nil {
 		t.Fatalf("cannot write metrics: %s", err)
 	}
-	if got := buf.String(); !strings.HasPrefix(got, "cardinality_estimate{") {
-		t.Fatalf("old snapshots must be gauges; got %q", got)
+	for id, s := range ss.m {
+		if s.Mode != "" || strings.Contains(id, "mode=") {
+			t.Fatalf("old snapshots must be gauges; got mode %q, id %q", s.Mode, id)
+		}
 	}
 }
 
@@ -271,5 +285,5 @@ func TestCounterModeRotation(t *testing.T) {
 
 	buf := bytes.NewBuffer(nil)
 	e.writeMetrics(buf)
-	assertMetricsSame(t, "", `cardinality_count_estimate{interval="1s",filter="",group_by_keys="__global__"} 0`, buf.String())
+	assertMetricsSame(t, "", `cardinality_estimate{interval="1s",filter="",group_by_keys="__global__"} 0`, buf.String())
 }

@@ -173,7 +173,7 @@ func (s *snapshot) writeCardinalityEstimates(w io.Writer) (uint64, error) {
 		putFormatBuf(tmpBufP)
 	}()
 
-	metricPrefixB := appendCardinalityEstimateMetricPrefix(make([]byte, 0, 128), s.Labels, s.Interval, s.Filter, s.Mode)
+	metricPrefixB := appendCardinalityEstimateMetricPrefix(make([]byte, 0, 128), s.Labels, s.Interval, s.Filter)
 	metricPrefix := bytesutil.ToUnsafeString(metricPrefixB)
 
 	if len(s.GroupBy) == 0 {
@@ -227,7 +227,7 @@ func (s *snapshot) writeGroupSizeAndLimit(w io.Writer, groupSize int64) error {
 		putFormatBuf(tmpBufP)
 	}()
 
-	metricPrefixB := appendCardinalityEstimateMetricPrefix(make([]byte, 0, 128), s.Labels, s.Interval, s.Filter, s.Mode)
+	metricPrefixB := appendCardinalityEstimateMetricPrefix(make([]byte, 0, 128), s.Labels, s.Interval, s.Filter)
 	metricPrefix := bytesutil.ToUnsafeString(metricPrefixB)
 
 	tmpBuf = tmpBuf[:0]
@@ -394,14 +394,8 @@ func appendGroupByKeysLabel(buf []byte, labelName string, keys []string) []byte 
 	return buf
 }
 
-// Counter streams emit cardinality_count_estimate instead of cardinality_estimate, so queries over cardinality_estimate
-// can't mix in counter estimates by accident.
-func appendCardinalityEstimateMetricPrefix(buf []byte, labels map[string]string, interval time.Duration, filter, mode string) []byte {
-	if mode == modeCounter {
-		buf = append(buf, `cardinality_count_estimate{interval=`...)
-	} else {
-		buf = append(buf, `cardinality_estimate{interval=`...)
-	}
+func appendCardinalityEstimateMetricPrefix(buf []byte, labels map[string]string, interval time.Duration, filter string) []byte {
+	buf = append(buf, `cardinality_estimate{interval=`...)
 	buf = strconv.AppendQuote(buf, interval.String())
 	buf = append(buf, ",filter="...)
 	buf = strconv.AppendQuote(buf, filter)
@@ -424,8 +418,8 @@ func appendCardinalityEstimateMetricPrefix(buf []byte, labels map[string]string,
 }
 
 // appendModeLabel produces ',mode="counter"' for counter streams and nothing for gauge ones.
-// It is used for vmestimator's own per-stream metrics, so gauge and counter streams with the same
-// group_by and interval don't produce the same series.
+// It is used for vmestimator's own per-stream metrics, which have no static labels,
+// so gauge and counter streams with the same group_by and interval don't produce the same series.
 func appendModeLabel(buf []byte, mode string) []byte {
 	if mode == "" {
 		return buf
