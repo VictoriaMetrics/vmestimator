@@ -90,10 +90,12 @@ func (cfg *Config) prepare() error {
 				return fmt.Errorf("static label name %q is reserved: labels starting with \"by_\" are reserved and cannot be used in labels", k)
 			}
 		}
-		// Streams with the same labels, group_by, interval, filter and mode produce identical time series.
-		id := estimatorID(ec.Labels, ec.GroupBy, ec.Interval, ec.Filter, ec.Mode)
+		// Streams with the same labels, group_by, interval and filter produce identical time series,
+		// even if their modes differ, since gauge and counter estimates share the metric name.
+		id := estimatorID(ec.Labels, ec.GroupBy, ec.Interval, ec.Filter, "")
 		if j, ok := ids[id]; ok {
-			return fmt.Errorf("streams #%d and #%d have the same labels, group_by, interval, filter and mode; such streams produce identical time series", j+1, i+1)
+			return fmt.Errorf("streams #%d and #%d have the same labels, group_by, interval and filter; such streams produce identical time series; "+
+				"add a static label to one of them (e.g. `labels: {mode: counter}`) to tell them apart", j+1, i+1)
 		}
 		ids[id] = i
 	}

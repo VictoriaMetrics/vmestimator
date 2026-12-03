@@ -172,7 +172,8 @@ streams:
     #    when previously seen series disappear.
     #  - counter: all estimates reset to zero at every interval boundary aligned to the
     #    Unix epoch (e.g. at 00:00 UTC every day for 24h) and only grow until the next reset.
-    #    Counter streams emit cardinality_count_estimate instead of cardinality_estimate.
+    #    Counter estimates use the same cardinality_estimate metric name as gauge ones;
+    #    add a static label (e.g. labels: {mode: counter}) to tell them apart.
     #    calculate_churn cannot be used with mode: counter.
     # See https://docs.victoriametrics.com/victoriametrics/vmestimator/#counter-mode
     #
@@ -461,13 +462,25 @@ and only grow until the next reset. For example, a `24h` stream counts unique se
 of the current day, and a `1h` stream counts them since the top of the current hour.
 Intervals that do not divide 24h evenly are still aligned to the Unix epoch, not to the start of a day.
 
-Counter streams emit `cardinality_count_estimate` instead of `cardinality_estimate`, with the same labels,
-so queries over `cardinality_estimate` never mix gauge and counter values. A counter stream can be configured next to
-a gauge stream with the same `interval`, `group_by` and `filter`:
+Counter streams emit the same `cardinality_estimate` metric with the same labels as gauge streams.
+To tell counter estimates apart from gauge ones in queries, add a static label to the stream:
+
+```yaml
+# streams.yaml
+
+- interval: '24h'
+  mode: counter
+  group_by: ['__name__']
+  labels:
+    mode: counter
+```
 
 ```
-cardinality_count_estimate{interval="24h0m0s",filter="",group_by_keys="__name__",group_by_values="http_requests_total",by__name__="http_requests_total"} 125000
+cardinality_estimate{interval="24h0m0s",filter="",mode="counter",group_by_keys="__name__",group_by_values="http_requests_total",by__name__="http_requests_total"} 125000
 ```
+
+A gauge and a counter stream with the same `labels`, `interval`, `group_by` and `filter` would produce identical series,
+so such a config is rejected; give one of them a distinguishing static label.
 
 vmestimator's own per-stream metrics (e.g. `vmestimator_estimator_group_limit`, `vmestimator_estimator_insert_total`)
 keep their names and add the `mode="counter"` label for counter streams.
