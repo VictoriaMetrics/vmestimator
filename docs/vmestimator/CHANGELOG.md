@@ -16,6 +16,8 @@ Metrics of the latest version of vmestimator cluster are available for viewing a
 
 ## tip
 
+* SECURITY: upgrade base docker image (Alpine) to 3.25.0. See [Alpine 3.25.0 release notes](https://alpinelinux.org/posts/alpine-3.25.0-released/).
+
 ## [v0.1.18](https://github.com/VictoriaMetrics/vmestimator/releases/tag/v0.1.18)
 
 Released at 2026-10-26
