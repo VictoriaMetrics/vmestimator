@@ -26,9 +26,6 @@ type estimator struct {
 	// It is passed to snapshots so they can be merged across vmestimator instances.
 	id string
 
-	// cfg is the config the estimator was created from.
-	cfg EstimatorConfig
-
 	groupBy        []string
 	groupSize      *groupSize
 	compiledFilter compiledFilter
@@ -43,6 +40,10 @@ type estimator struct {
 	insertTotal *metrics.Counter
 
 	stopCh chan struct{}
+
+	// cfg is the config the estimator was created from.
+	// It is kept after the fields used on the insert path, so its size doesn't shift them.
+	cfg EstimatorConfig
 }
 
 func newEstimator(cfg EstimatorConfig) (*estimator, error) {
