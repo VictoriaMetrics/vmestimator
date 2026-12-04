@@ -1,7 +1,7 @@
 # vmestimator
 
 [![Latest Release](https://img.shields.io/github/v/release/VictoriaMetrics/vmestimator?sort=semver&label=&logo=github&labelColor=gray&color=gray&link=https%3A%2F%2Fgithub.com%2FVictoriaMetrics%2Fvmestimator%2Freleases%2Flatest)](https://github.com/VictoriaMetrics/vmestimator/releases)
-![Docker Pulls](https://img.shields.io/docker/pulls/victoriametrics/victoria-traces?label=&logo=docker&logoColor=white&labelColor=2496ED&color=2496ED&link=https%3A%2F%2Fhub.docker.com%2Fr%2Fvictoriametrics%2Fvictoria-traces)
+![Docker Pulls](https://img.shields.io/docker/pulls/victoriametrics/vmestimator?label=&logo=docker&logoColor=white&labelColor=2496ED&color=2496ED&link=https%3A%2F%2Fhub.docker.com%2Fr%2Fvictoriametrics%2Fvmestimator)
 [![Go Report](https://goreportcard.com/badge/github.com/VictoriaMetrics/vmestimator?link=https%3A%2F%2Fgoreportcard.com%2Freport%2Fgithub.com%2FVictoriaMetrics%2Fvmestimator)](https://goreportcard.com/report/github.com/VictoriaMetrics/vmestimator)
 [![Build Status](https://github.com/VictoriaMetrics/vmestimator/actions/workflows/test.yml/badge.svg?branch=main&link=https%3A%2F%2Fgithub.com%2FVictoriaMetrics%2Fvmestimator%2Factions)](https://github.com/VictoriaMetrics/vmestimator/actions/workflows/test.yml)
 [![License](https://img.shields.io/github/license/VictoriaMetrics/vmestimator?labelColor=green&label=&link=https%3A%2F%2Fgithub.com%2FVictoriaMetrics%2Fvmestimator%2Fblob%2Fmain%2FLICENSE)](https://github.com/VictoriaMetrics/vmestimator/blob/main/LICENSE)
