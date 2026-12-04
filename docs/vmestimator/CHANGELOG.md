@@ -16,6 +16,11 @@ Metrics of the latest version of vmestimator cluster are available for viewing a
 
 ## tip
 
+## [v0.1.19](https://github.com/VictoriaMetrics/vmestimator/releases/tag/v0.1.19)
+
+Released at 2026-12-04
+
+* SECURITY: upgrade Go builder from Go1.27.3 to Go1.27.4 See [the list of issues addressed in Go1.27.3](https://github.com/golang/go/issues?q=milestone%3AGo1.27.4+label%3ACherryPickApproved).
 * SECURITY: upgrade base docker image (Alpine) to 3.25.0. See [Alpine 3.25.0 release notes](https://alpinelinux.org/posts/alpine-3.25.0-released/).
 
 ## [v0.1.18](https://github.com/VictoriaMetrics/vmestimator/releases/tag/v0.1.18)
