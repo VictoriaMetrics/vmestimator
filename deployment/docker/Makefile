@@ -83,7 +83,18 @@ publish-via-docker:
 		app-via-docker-linux-arm64 \
 		app-via-docker-linux-ppc64le \
 		app-via-docker-linux-386
+	$(MAKE_PARALLEL) publish-via-docker-alpine \
+		publish-via-docker-scratch
+	cd bin && rm -rf \
+		$(APP_NAME)-linux-amd64-prod \
+		$(APP_NAME)-linux-arm-prod \
+		$(APP_NAME)-linux-arm64-prod \
+		$(APP_NAME)-linux-ppc64le-prod \
+		$(APP_NAME)-linux-386-prod
+
+publish-via-docker-alpine:
 	$(DOCKER) buildx build \
+		--progress=plain \
 		--platform=linux/amd64,linux/arm,linux/arm64,linux/ppc64le,linux/386 \
 		--build-arg certs_image=$(CERTS_IMAGE) \
 		--build-arg root_image=$(ROOT_IMAGE) \
@@ -96,15 +107,16 @@ publish-via-docker:
 		--label "org.opencontainers.image.version=$(PKG_TAG)" \
 		--label "org.opencontainers.image.created=$(shell date -u +"%Y-%m-%dT%H:%M:%SZ")" \
 		$(foreach registry,$(DOCKER_REGISTRIES),\
-		--tag $(registry)/$(DOCKER_NAMESPACE)/$(APP_NAME):$(PKG_TAG)$(RACE)$(EXTRA_DOCKER_TAG_SUFFIX) \
+		-o type=image,name=$(registry)/$(DOCKER_NAMESPACE)/$(APP_NAME):$(PKG_TAG)$(RACE)$(EXTRA_DOCKER_TAG_SUFFIX),push=true \
 		) \
-		-o type=image \
 		--provenance=false \
 		--sbom=true \
 		-f app/$(APP_NAME)/multiarch/Dockerfile \
-		--push \
 		bin
+
+publish-via-docker-scratch:
 	$(DOCKER) buildx build \
+		--progress=plain \
 		--platform=linux/amd64,linux/arm,linux/arm64,linux/ppc64le,linux/386 \
 		--build-arg certs_image=$(CERTS_IMAGE) \
 		--build-arg root_image=$(ROOT_IMAGE_SCRATCH) \
@@ -117,20 +129,12 @@ publish-via-docker:
 		--label "org.opencontainers.image.version=$(PKG_TAG)" \
 		--label "org.opencontainers.image.created=$(shell date -u +"%Y-%m-%dT%H:%M:%SZ")" \
 		$(foreach registry,$(DOCKER_REGISTRIES),\
-		--tag $(registry)/$(DOCKER_NAMESPACE)/$(APP_NAME):$(PKG_TAG)$(RACE)$(EXTRA_DOCKER_TAG_SUFFIX)-scratch \
+		-o type=image,name=$(registry)/$(DOCKER_NAMESPACE)/$(APP_NAME):$(PKG_TAG)$(RACE)$(EXTRA_DOCKER_TAG_SUFFIX)-scratch,push=true \
 		) \
-		-o type=image \
 		--provenance=false \
 		--sbom=true \
 		-f app/$(APP_NAME)/multiarch/Dockerfile \
-		--push \
 		bin
-	cd bin && rm -rf \
-		$(APP_NAME)-linux-amd64-prod \
-		$(APP_NAME)-linux-arm-prod \
-		$(APP_NAME)-linux-arm64-prod \
-		$(APP_NAME)-linux-ppc64le-prod \
-		$(APP_NAME)-linux-386-prod
 
 publish-via-docker-from-rc:
 	$(foreach registry,$(DOCKER_REGISTRIES),\
