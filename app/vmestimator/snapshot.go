@@ -24,6 +24,10 @@ func newSnapshots() *snapshots {
 }
 
 func (ss *snapshots) add(newS *snapshot) {
+	// Snapshots from older vmestimator versions have no Mode; they are gauges.
+	if newS.Mode == "" {
+		newS.Mode = modeGauge
+	}
 	// Snapshots from older vmestimator versions have no ID; generate it from the snapshot fields.
 	if newS.ID == "" {
 		newS.ID = estimatorID(newS.Labels, newS.GroupBy, newS.Interval, newS.Filter, newS.Mode)
@@ -64,7 +68,8 @@ type snapshot struct {
 	CalculateChurn bool
 	Labels         map[string]string
 	Filter         string
-	// Mode is empty for gauge streams; snapshots from vmestimator versions without the mode setting are gauges.
+	// Mode is modeGauge or modeCounter. It is empty in snapshots from vmestimator versions without the mode setting,
+	// which are gauges.
 	Mode string
 
 	GroupBy         []string
@@ -421,7 +426,7 @@ func appendCardinalityEstimateMetricPrefix(buf []byte, labels map[string]string,
 // It is used for vmestimator's own per-stream metrics, which have no static labels,
 // so gauge and counter streams with the same group_by and interval don't produce the same series.
 func appendModeLabel(buf []byte, mode string) []byte {
-	if mode == "" {
+	if mode != modeCounter {
 		return buf
 	}
 	buf = append(buf, `,mode=`...)

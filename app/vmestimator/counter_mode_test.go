@@ -93,6 +93,14 @@ streams:
 `, false)
 }
 
+func TestEstimatorConfigDefaultMode(t *testing.T) {
+	var ec EstimatorConfig
+	ec.applyDefaults()
+	if ec.Mode != modeGauge {
+		t.Fatalf("unexpected default mode; got %q; want %q", ec.Mode, modeGauge)
+	}
+}
+
 func TestCounterModeWait(t *testing.T) {
 	f := func(now string, interval, want time.Duration) {
 		t.Helper()
@@ -195,13 +203,16 @@ vmestimator_estimator_group_limit{interval="24h0m0s",filter="",mode="counter",gr
 }
 
 func TestCounterModeEstimatorID(t *testing.T) {
-	gauge := estimatorID(nil, []string{"__name__"}, 24*time.Hour, "", "")
+	gauge := estimatorID(nil, []string{"__name__"}, 24*time.Hour, "", modeGauge)
 	counter := estimatorID(nil, []string{"__name__"}, 24*time.Hour, "", modeCounter)
 	// snapshots of gauge and counter streams must not be merged, e.g. while nodes run different configs during a rollout
 	if gauge == counter {
 		t.Fatalf("gauge and counter streams must have different ids; got %q", gauge)
 	}
 	// gauge ids must not change, so snapshots from older vmestimator versions are merged with them
+	if old := estimatorID(nil, []string{"__name__"}, 24*time.Hour, "", ""); gauge != old {
+		t.Fatalf("gauge id must equal the id of a stream without mode; got %q; want %q", gauge, old)
+	}
 	if want := "\u0000labels=\u0000group_by=__name__\u0000interval=24h0m0s\u0000filter="; gauge != want {
 		t.Fatalf("unexpected gauge id; got %q; want %q", gauge, want)
 	}
@@ -259,7 +270,7 @@ func TestCounterModeSnapshotTransfer(t *testing.T) {
 		t.Fatalf("cannot write metrics: %s", err)
 	}
 	for id, s := range ss.m {
-		if s.Mode != "" || strings.Contains(id, "mode=") {
+		if s.Mode != modeGauge || strings.Contains(id, "mode=") {
 			t.Fatalf("old snapshots must be gauges; got mode %q, id %q", s.Mode, id)
 		}
 	}

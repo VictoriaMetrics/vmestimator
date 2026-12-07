@@ -142,7 +142,7 @@ func newEstimator(cfg EstimatorConfig) (*estimator, error) {
 	return e, nil
 }
 
-// mode is empty for gauge streams, so their ids stay compatible with vmestimator versions without the mode setting.
+// The mode is left out of gauge ids, so they stay compatible with vmestimator versions without the mode setting.
 func estimatorID(labels map[string]string, groupBy []string, interval time.Duration, filter, mode string) string {
 	groupByKey := `__global__`
 	if len(groupBy) > 0 {
@@ -167,7 +167,7 @@ func estimatorID(labels map[string]string, groupBy []string, interval time.Durat
 	}
 
 	id := fmt.Sprintf("\u0000labels=%s\u0000group_by=%s\u0000interval=%v\u0000filter=%v", labelsKey, groupByKey, interval, filter)
-	if mode != "" {
+	if mode != modeGauge && mode != "" {
 		id += "\u0000mode=" + mode
 	}
 	return id

@@ -75,7 +75,7 @@ func (cfg *Config) prepare() error {
 	ids := make(map[string]int, len(cfg.Streams))
 	for i, ec := range cfg.Streams {
 		switch ec.Mode {
-		case "", modeCounter:
+		case modeGauge, modeCounter:
 		default:
 			return fmt.Errorf("stream #%d: invalid mode %q: must be %q or %q", i+1, ec.Mode, modeGauge, modeCounter)
 		}
@@ -92,7 +92,7 @@ func (cfg *Config) prepare() error {
 		}
 		// Streams with the same labels, group_by, interval and filter produce identical time series,
 		// even if their modes differ, since gauge and counter estimates share the metric name.
-		id := estimatorID(ec.Labels, ec.GroupBy, ec.Interval, ec.Filter, "")
+		id := estimatorID(ec.Labels, ec.GroupBy, ec.Interval, ec.Filter, modeGauge)
 		if j, ok := ids[id]; ok {
 			return fmt.Errorf("streams #%d and #%d have the same labels, group_by, interval and filter; such streams produce identical time series; "+
 				"add a static label to one of them (e.g. `labels: {mode: counter}`) to tell them apart", j+1, i+1)
@@ -134,9 +134,8 @@ func (ec *EstimatorConfig) applyDefaults() {
 	if ec.Interval == 0 {
 		ec.Interval = 5 * time.Minute
 	}
-	if ec.Mode == modeGauge {
-		// Normalize the default mode to an empty value, so it equals to a missing mode on config comparison.
-		ec.Mode = ""
+	if ec.Mode == "" {
+		ec.Mode = modeGauge
 	}
 	if ec.GroupLimit <= 0 {
 		ec.GroupLimit = 10000
