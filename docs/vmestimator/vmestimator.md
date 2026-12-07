@@ -483,7 +483,7 @@ A gauge and a counter stream with the same `labels`, `interval`, `group_by` and 
 so such a config is rejected; give one of them a distinguishing static label.
 
 vmestimator's own per-stream metrics (e.g. `vmestimator_estimator_group_limit`, `vmestimator_estimator_insert_total`)
-keep their names and add the `mode="counter"` label for counter streams.
+carry the stream mode in the `mode` label, e.g. `mode="gauge"` or `mode="counter"`.
 
 Estimates are kept in memory only, so a vmestimator restart resets them in the middle of the interval:
 the counter then reads low until the next reset. In cluster mode, restarting a single storage node reduces the merged estimate the same way.

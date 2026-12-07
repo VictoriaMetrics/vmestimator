@@ -268,7 +268,8 @@ func (s *snapshot) writeDroppedMetric(w io.Writer, dropped uint64) error {
 	tmpBuf = strconv.AppendQuote(tmpBuf, s.Interval.String())
 	tmpBuf = append(tmpBuf, `,filter=`...)
 	tmpBuf = strconv.AppendQuote(tmpBuf, s.Filter)
-	tmpBuf = appendModeLabel(tmpBuf, s.Mode)
+	tmpBuf = append(tmpBuf, `,mode=`...)
+	tmpBuf = strconv.AppendQuote(tmpBuf, s.Mode)
 	tmpBuf = append(tmpBuf, `,`...)
 	tmpBuf = appendGroupByKeysLabel(tmpBuf, `group_by_keys`, s.GroupBy)
 	tmpBuf = append(tmpBuf, `} `...)
@@ -320,7 +321,8 @@ func appendGroupLimitMetric(buf []byte, keys []string, interval time.Duration, f
 	buf = strconv.AppendQuote(buf, interval.String())
 	buf = append(buf, `,filter=`...)
 	buf = strconv.AppendQuote(buf, filter)
-	buf = appendModeLabel(buf, mode)
+	buf = append(buf, `,mode=`...)
+	buf = strconv.AppendQuote(buf, mode)
 	buf = append(buf, `,group_by_keys="__group__",`...)
 	buf = appendGroupByKeysLabel(buf, `group_by_values`, keys)
 	buf = append(buf, `} `...)
@@ -415,17 +417,6 @@ func appendCardinalityEstimateMetricPrefix(buf []byte, labels map[string]string,
 	}
 
 	return buf
-}
-
-// appendModeLabel produces ',mode="counter"' for counter streams and nothing for gauge ones.
-// It is used for vmestimator's own per-stream metrics, which have no static labels,
-// so gauge and counter streams with the same group_by and interval don't produce the same series.
-func appendModeLabel(buf []byte, mode string) []byte {
-	if mode != modeCounter {
-		return buf
-	}
-	buf = append(buf, `,mode=`...)
-	return strconv.AppendQuote(buf, mode)
 }
 
 type sketchesPool struct {

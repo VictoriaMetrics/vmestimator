@@ -16,7 +16,7 @@ Metrics of the latest version of vmestimator cluster are available for viewing a
 
 ## tip
 
-**Update Note 1:** [vmestimator](https://docs.victoriametrics.com/victoriametrics/vmestimator/): snapshots now carry the stream `mode`, and it is part of the stream id. In cluster mode, upgrade all nodes together: the select node does not merge snapshots from older storage nodes with those from upgraded ones, so it reports their estimates as separate series until all nodes are upgraded.
+**Update Note 1:** [vmestimator](https://docs.victoriametrics.com/victoriametrics/vmestimator/): snapshots now carry the stream `mode`, and it is part of the stream id. In cluster mode, upgrade all nodes together: the select node does not merge snapshots from older storage nodes with those from upgraded ones, so it reports their estimates as separate series until all nodes are upgraded. vmestimator's own per-stream metrics (e.g. `vmestimator_estimator_group_limit`, `vmestimator_estimator_insert_total`) get a new `mode` label.
 
 * FEATURE: [vmestimator](https://docs.victoriametrics.com/victoriametrics/vmestimator/): add `mode` stream config option. With `mode: counter`, the stream's estimates reset to zero at every `interval` boundary aligned to the Unix epoch (e.g. at 00:00 UTC every day for `24h`) and only grow until the next reset, counting unique series since the last reset. Counter streams emit the same `cardinality_estimate` metric; add a static label (e.g. `labels: {mode: counter}`) to tell them apart from gauge streams. The default `mode: gauge` keeps the current sliding-window behavior and metrics. See [counter mode](https://docs.victoriametrics.com/victoriametrics/vmestimator/#counter-mode).
 
