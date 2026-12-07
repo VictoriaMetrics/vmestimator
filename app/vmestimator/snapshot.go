@@ -24,10 +24,6 @@ func newSnapshots() *snapshots {
 }
 
 func (ss *snapshots) add(newS *snapshot) {
-	// Snapshots from older vmestimator versions have no Mode; they are gauges.
-	if newS.Mode == "" {
-		newS.Mode = modeGauge
-	}
 	// Snapshots from older vmestimator versions have no ID; generate it from the snapshot fields.
 	if newS.ID == "" {
 		newS.ID = estimatorID(newS.Labels, newS.GroupBy, newS.Interval, newS.Filter, newS.Mode)
@@ -68,8 +64,7 @@ type snapshot struct {
 	CalculateChurn bool
 	Labels         map[string]string
 	Filter         string
-	// Mode is modeGauge or modeCounter. It is empty in snapshots from vmestimator versions without the mode setting,
-	// which are gauges.
+	// Mode is modeGauge or modeCounter.
 	Mode string
 
 	GroupBy         []string

@@ -6,7 +6,6 @@ import (
 	"encoding/gob"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
@@ -209,13 +208,6 @@ func TestCounterModeEstimatorID(t *testing.T) {
 	if gauge == counter {
 		t.Fatalf("gauge and counter streams must have different ids; got %q", gauge)
 	}
-	// gauge ids must not change, so snapshots from older vmestimator versions are merged with them
-	if old := estimatorID(nil, []string{"__name__"}, 24*time.Hour, "", ""); gauge != old {
-		t.Fatalf("gauge id must equal the id of a stream without mode; got %q; want %q", gauge, old)
-	}
-	if want := "\u0000labels=\u0000group_by=__name__\u0000interval=24h0m0s\u0000filter="; gauge != want {
-		t.Fatalf("unexpected gauge id; got %q; want %q", gauge, want)
-	}
 }
 
 func TestCounterModeSnapshotTransfer(t *testing.T) {
@@ -249,31 +241,6 @@ func TestCounterModeSnapshotTransfer(t *testing.T) {
 	}
 	assertMetricsSame(t, "", `cardinality_estimate{interval="24h0m0s",filter="",group_by_keys="__global__"} 42`, buf.String())
 
-	// snapshots from older vmestimator versions have no Mode field and are decoded as gauges
-	type oldSnapshot struct {
-		ID       string
-		Interval time.Duration
-		Sketches map[uint64]SnapshotSketch
-	}
-	var oldData bytes.Buffer
-	sk := e.buckets[0].newSketch()
-	sk.InsertHash(1)
-	if err := gob.NewEncoder(&oldData).Encode(oldSnapshot{Interval: time.Hour, Sketches: map[uint64]SnapshotSketch{0: {Sketch: sk}}}); err != nil {
-		t.Fatalf("cannot encode old snapshot: %s", err)
-	}
-	ss = newSnapshots()
-	if err := decodeSnapshots(&oldData, ss.add); err != nil {
-		t.Fatalf("cannot decode old snapshot: %s", err)
-	}
-	buf.Reset()
-	if err := ss.writeMetrics(buf); err != nil {
-		t.Fatalf("cannot write metrics: %s", err)
-	}
-	for id, s := range ss.m {
-		if s.Mode != modeGauge || strings.Contains(id, "mode=") {
-			t.Fatalf("old snapshots must be gauges; got mode %q, id %q", s.Mode, id)
-		}
-	}
 }
 
 func TestCounterModeRotation(t *testing.T) {
