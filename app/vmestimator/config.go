@@ -74,6 +74,9 @@ func (cfg *Config) prepare() error {
 	}
 	ids := make(map[string]int, len(cfg.Streams))
 	for i, ec := range cfg.Streams {
+		if ec.Interval < 0 {
+			return fmt.Errorf("stream #%d: interval must be positive; got %s", i+1, ec.Interval)
+		}
 		switch ec.Mode {
 		case modeGauge, modeCounter:
 		default:

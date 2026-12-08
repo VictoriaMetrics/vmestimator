@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/VictoriaMetrics/vmestimator/app/vmestimator/protoparser"
@@ -82,6 +83,13 @@ streams:
 streams:
 - mode: counter
   calculate_churn: true
+`, true)
+
+	// negative interval
+	f(`
+streams:
+- interval: -1h
+  mode: counter
 `, true)
 
 	// mode is not a reserved static label name
@@ -245,23 +253,30 @@ func TestCounterModeSnapshotTransfer(t *testing.T) {
 
 func TestCounterModeRotation(t *testing.T) {
 	// The reset goroutine resets the estimate at the next epoch-aligned boundary.
-	e, err := newEstimator(EstimatorConfig{Interval: time.Second, Buckets: 4, Mode: modeCounter})
-	if err != nil {
-		t.Fatalf("cannot create estimator: %s", err)
-	}
-	defer e.stop()
+	synctest.Test(t, func(t *testing.T) {
+		e, err := newEstimator(EstimatorConfig{Interval: time.Second, Buckets: 4, Mode: modeCounter})
+		if err != nil {
+			t.Fatalf("cannot create estimator: %s", err)
+		}
+		defer e.stop()
 
-	fpBuf := make([]byte, 8)
-	var tss []protoparser.TimeSerie
-	for i := 0; i < 10; i++ {
-		binary.LittleEndian.PutUint64(fpBuf, uint64(i))
-		tss = append(tss, protoparser.TimeSerie{Fingerprint: hash(fpBuf)})
-	}
-	e.insertMany(tss)
+		fpBuf := make([]byte, 8)
+		var tss []protoparser.TimeSerie
+		for i := 0; i < 10; i++ {
+			binary.LittleEndian.PutUint64(fpBuf, uint64(i))
+			tss = append(tss, protoparser.TimeSerie{Fingerprint: hash(fpBuf)})
+		}
+		e.insertMany(tss)
 
-	time.Sleep(counterResetWait(time.Now(), time.Second) + 100*time.Millisecond)
+		buf := bytes.NewBuffer(nil)
+		e.writeMetrics(buf)
+		assertMetricsSame(t, "", `cardinality_estimate{interval="1s",filter="",group_by_keys="__global__"} 10`, buf.String())
 
-	buf := bytes.NewBuffer(nil)
-	e.writeMetrics(buf)
-	assertMetricsSame(t, "", `cardinality_estimate{interval="1s",filter="",group_by_keys="__global__"} 0`, buf.String())
+		time.Sleep(counterResetWait(time.Now(), time.Second))
+		synctest.Wait()
+
+		buf.Reset()
+		e.writeMetrics(buf)
+		assertMetricsSame(t, "", `cardinality_estimate{interval="1s",filter="",group_by_keys="__global__"} 0`, buf.String())
+	})
 }
