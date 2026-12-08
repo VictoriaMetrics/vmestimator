@@ -513,8 +513,10 @@ func (eb *estimatorBucket) reset() {
 
 	if len(eb.groupBy) == 0 {
 		// prevSketch is nil until the first rotation, and always in counter mode.
-		eb.prevSketch = nil
-		eb.sketch = eb.newSketch()
+		if eb.prevSketch != nil {
+			eb.prevSketch.Reset()
+		}
+		eb.sketch.Reset()
 		return
 	}
 
