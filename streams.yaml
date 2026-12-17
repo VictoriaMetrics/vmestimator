@@ -9,3 +9,9 @@ streams:
   - interval: '15m'
     calculate_churn: true
     group_by: ["job"]
+
+   - interval: '24h'
+     mode: 'counter'
+     labels:
+       mode: 'counter'
+
