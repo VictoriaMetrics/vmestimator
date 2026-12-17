@@ -165,6 +165,82 @@ func TestGlobalEstimate(t *testing.T) {
 	f(genRotateTwoTimes(500000), `cardinality_estimate{interval="1h0m0s",filter="",group_by_keys="__global__"} 0`)
 }
 
+func TestGlobalEstimateCounterMode(t *testing.T) {
+	genCard := func(cardinality int, seed string) func(e *estimator) {
+		return func(e *estimator) {
+			var tss []protoparser.TimeSerie
+			fpBuf := make([]byte, 8, 8+len(seed))
+			for i := 0; i < cardinality; i++ {
+				binary.LittleEndian.PutUint64(fpBuf[:8], uint64(i))
+				fpBuf = append(fpBuf, seed...)
+				tss = append(tss, protoparser.TimeSerie{
+					Fingerprint: hash(fpBuf[:]),
+				})
+
+				if i%10 == 0 {
+					e.insertMany(tss)
+					tss = tss[:0]
+				}
+			}
+			if len(tss) > 0 {
+				e.insertMany(tss)
+			}
+		}
+	}
+	reset := func(e *estimator) {
+		for i := range e.buckets {
+			e.buckets[i].reset()
+		}
+	}
+
+	f := func(gen func(e *estimator), expMetric string) {
+		t.Helper()
+
+		cfg := EstimatorConfig{
+			Interval: time.Hour,
+			Buckets:  5,
+			Mode:     modeCounter,
+		}
+
+		e, err := newEstimator(cfg)
+		if err != nil {
+			t.Fatalf("failed to create new estimator: %v", err)
+		}
+		defer e.stop()
+
+		gen(e)
+
+		buf := bytes.NewBuffer(nil)
+		e.writeMetrics(buf)
+		assertMetricsSame(t, "", expMetric, buf.String())
+	}
+
+	exp := func(n int) string {
+		return fmt.Sprintf(`cardinality_estimate{interval="1h0m0s",filter="",group_by_keys="__global__"} %d`, n)
+	}
+
+	// the estimate only grows until the reset
+	f(genCard(100, ""), exp(100))
+	f(func(e *estimator) {
+		genCard(50, "one")(e)
+		genCard(50, "two")(e)
+		genCard(50, "one")(e)
+	}, exp(100))
+
+	// all buckets reset at once, with no previous generation kept
+	f(func(e *estimator) {
+		genCard(100, "")(e)
+		reset(e)
+	}, exp(0))
+
+	// already seen series are counted again after the reset
+	f(func(e *estimator) {
+		genCard(100, "")(e)
+		reset(e)
+		genCard(50, "")(e)
+	}, exp(50))
+}
+
 func TestFilteredEstimate(t *testing.T) {
 	makeTS := func(job, env string) protoparser.TimeSerie {
 		ls := []protoparser.Label{
