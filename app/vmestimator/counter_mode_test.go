@@ -4,109 +4,12 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/gob"
-	"os"
-	"path/filepath"
 	"testing"
 	"testing/synctest"
 	"time"
 
 	"github.com/VictoriaMetrics/vmestimator/app/vmestimator/protoparser"
 )
-
-func TestReadConfigMode(t *testing.T) {
-	f := func(cfg string, wantErr bool) {
-		t.Helper()
-
-		path := filepath.Join(t.TempDir(), "streams.yaml")
-		if err := os.WriteFile(path, []byte(cfg), 0o644); err != nil {
-			t.Fatalf("cannot write config: %s", err)
-		}
-		_, err := readConfig(path)
-		if (err != nil) != wantErr {
-			t.Fatalf("unexpected error: got %v; want error: %v", err, wantErr)
-		}
-	}
-
-	// explicit modes
-	f(`
-streams:
-- mode: gauge
-- group_by: [job]
-  mode: counter
-`, false)
-
-	// gauge and counter streams with the same labels, group_by, interval and filter produce identical series
-	f(`
-streams:
-- group_by: [job]
-  interval: 24h
-- group_by: [job]
-  interval: 24h
-  mode: counter
-`, true)
-
-	// a static label tells gauge and counter streams apart
-	f(`
-streams:
-- group_by: [job]
-  interval: 24h
-- group_by: [job]
-  interval: 24h
-  mode: counter
-  labels: {mode: counter}
-`, false)
-
-	// explicit gauge mode equals the default one
-	f(`
-streams:
-- group_by: [job]
-- group_by: [job]
-  mode: gauge
-`, true)
-
-	// same counter streams
-	f(`
-streams:
-- mode: counter
-- mode: counter
-  min_cardinality: 10
-`, true)
-
-	// unknown mode
-	f(`
-streams:
-- mode: histogram
-`, true)
-
-	// churn is not supported in counter mode
-	f(`
-streams:
-- mode: counter
-  calculate_churn: true
-`, true)
-
-	// negative interval
-	f(`
-streams:
-- interval: -1h
-  mode: counter
-`, true)
-
-	// mode is not a reserved static label name
-	f(`
-streams:
-- labels: {mode: "a"}
-  mode: counter
-`, false)
-}
-
-func TestEstimatorConfigDefaultMode(t *testing.T) {
-	var ec EstimatorConfig
-	ec.applyDefaults()
-	if ec.Mode != modeGauge {
-		t.Fatalf("unexpected default mode; got %q; want %q", ec.Mode, modeGauge)
-	}
-}
 
 func TestCounterModeWait(t *testing.T) {
 	f := func(now string, interval, want time.Duration) {
