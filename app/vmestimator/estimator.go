@@ -122,7 +122,8 @@ func newEstimator(cfg EstimatorConfig) (*estimator, error) {
 		e.buckets[i] = eb
 	}
 
-	e.metricsSet.NewGauge(fmt.Sprintf(`vmestimator_estimator_group_limit{%s,interval=%q}`, groupByKeysLabel, cfg.Interval), func() float64 {
+	groupLimitMetric := appendGroupLimitMetric(nil, cfg.GroupBy, cfg.Interval, cfg.Filter)
+	e.metricsSet.NewGauge(strings.TrimSuffix(string(groupLimitMetric), " "), func() float64 {
 		return float64(e.groupSize.limit)
 	})
 	e.metricsSet.NewGauge(fmt.Sprintf(`vmestimator_estimator_group_size{%s,interval=%q}`, groupByKeysLabel, cfg.Interval), func() float64 {
