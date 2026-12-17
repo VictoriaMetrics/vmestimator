@@ -21,6 +21,7 @@ Metrics of the latest version of vmestimator cluster are available for viewing a
 
 * BUGFIX: [vmestimator](https://docs.victoriametrics.com/victoriametrics/vmestimator/): fix malformed label in `vmestimator_estimator_group_rejected_size` metric. Previously, it was exposed as `group_by_keys="group_by_values=\"job\""` instead of `group_by_values="job"`, as other `vmestimator_estimator_*` metrics do. See [#68](https://github.com/VictoriaMetrics/vmestimator/pull/68).
 * BUGFIX: [vmestimator](https://docs.victoriametrics.com/victoriametrics/vmestimator/): add missing `filter` label to `vmestimator_estimator_insert_total`, `vmestimator_estimator_group_size` and `vmestimator_estimator_group_rejected_size` metrics. Previously, streams with the same `group_by` and `interval` but different `filter` exposed identical time series. See [#70](https://github.com/VictoriaMetrics/vmestimator/pull/70).
+* BUGFIX: [vmestimator](https://docs.victoriametrics.com/victoriametrics/vmestimator/): add the stream static `labels` to [operational metrics](https://docs.victoriametrics.com/victoriametrics/vmestimator/#operational-metrics) `vmestimator_estimator_insert_total`, `vmestimator_estimator_group_size`, `vmestimator_estimator_group_rejected_size`, `vmestimator_estimator_group_limit` and `vmestimator_cardinality_estimates_dropped`. Previously, streams that differ only in `labels` exposed identical time series. See []().
 
 ## [v0.1.19](https://github.com/VictoriaMetrics/vmestimator/releases/tag/v0.1.19)
 
