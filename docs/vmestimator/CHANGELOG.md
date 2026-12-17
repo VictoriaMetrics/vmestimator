@@ -16,6 +16,8 @@ Metrics of the latest version of vmestimator cluster are available for viewing a
 
 ## tip
 
+* BUGFIX: [vmestimator](https://docs.victoriametrics.com/victoriametrics/vmestimator/): fix malformed label in `vmestimator_estimator_group_rejected_size` metric. Previously, it was exposed as `group_by_keys="group_by_values=\"job\""` instead of `group_by_values="job"`, as other `vmestimator_estimator_*` metrics do. See []().
+
 ## [v0.1.19](https://github.com/VictoriaMetrics/vmestimator/releases/tag/v0.1.19)
 
 Released at 2026-12-04
