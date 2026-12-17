@@ -445,11 +445,10 @@ func (e *estimator) runRotation(interval time.Duration) {
 	for {
 		// Align next tick to a fixed grid of bucketInterval since Unix epoch,
 		// so rotations happen at the same absolute times regardless of startup time.
+		// Wait the whole period when now is exactly at a tick, otherwise the tick just handled
+		// would rotate the next bucket again with zero wait.
 		now := time.Now().UnixNano()
 		waitNs := period - now%period
-		if waitNs == period {
-			waitNs = 0
-		}
 		t := time.NewTimer(time.Duration(waitNs))
 		select {
 		case <-t.C:
