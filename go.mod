@@ -1,6 +1,6 @@
 module github.com/VictoriaMetrics/vmestimator
 
-go 1.27.3
+go 1.27.5
 
 replace github.com/axiomhq/hyperloglog => github.com/makasim/hyperloglog v0.0.14-reuse-memory
 

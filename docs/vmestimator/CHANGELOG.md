@@ -17,6 +17,7 @@ Metrics of the latest version of vmestimator cluster are available for viewing a
 ## tip
 
 * SECURITY: upgrade base docker image (Alpine) to 3.25.1. See [Alpine 3.25.1 release notes](https://alpinelinux.org/posts/alpine-3.25.1-released/).
+* SECURITY: upgrade Go builder from Go1.27.4 to Go1.27.5 See [the list of issues addressed in Go1.27.5](https://github.com/golang/go/issues?q=milestone%3AGo1.27.5+label%3ACherryPickApproved).
 
 * BUGFIX: [vmestimator](https://docs.victoriametrics.com/victoriametrics/vmestimator/): fix malformed label in `vmestimator_estimator_group_rejected_size` metric. Previously, it was exposed as `group_by_keys="group_by_values=\"job\""` instead of `group_by_values="job"`, as other `vmestimator_estimator_*` metrics do. See [#68](https://github.com/VictoriaMetrics/vmestimator/pull/68).
 
