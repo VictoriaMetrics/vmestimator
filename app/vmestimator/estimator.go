@@ -22,7 +22,7 @@ import (
 const labelKeyword = "__label__"
 
 type estimator struct {
-	// id uniquely identifies the estimator by its labels, groupBy, interval, filter and mode.
+	// id uniquely identifies the estimator by its labels, groupBy, interval and filter.
 	// It is passed to snapshots so they can be merged across vmestimator instances.
 	id string
 
@@ -74,7 +74,7 @@ func newEstimator(cfg EstimatorConfig) (*estimator, error) {
 	}
 
 	e := &estimator{
-		id:              estimatorID(cfg.Labels, cfg.GroupBy, cfg.Interval, cfg.Filter, cfg.Mode),
+		id:              estimatorID(cfg.Labels, cfg.GroupBy, cfg.Interval, cfg.Filter),
 		cfg:             cfg,
 		groupBy:         cfg.GroupBy,
 		hasLabelKeyword: len(cfg.GroupBy) > 0 && cfg.GroupBy[len(cfg.GroupBy)-1] == labelKeyword,
@@ -91,10 +91,12 @@ func newEstimator(cfg EstimatorConfig) (*estimator, error) {
 	}
 
 	groupByKeysLabel := appendGroupByKeysLabel(make([]byte, 0, 128), `group_by_values`, cfg.GroupBy)
+	// static labels tell apart metrics of streams that differ only in labels, e.g. gauge and counter streams
+	staticLabels := appendStaticLabels(nil, cfg.Labels)
 	e.insertTotal = e.metricsSet.NewCounter(
-		fmt.Sprintf(`vmestimator_estimator_insert_total{%s,interval=%q,mode=%q}`, groupByKeysLabel, cfg.Interval, cfg.Mode),
+		fmt.Sprintf(`vmestimator_estimator_insert_total{%s,interval=%q%s}`, groupByKeysLabel, cfg.Interval, staticLabels),
 	)
-	e.metricsSet.NewGauge(fmt.Sprintf(`vmestimator_estimator_group_rejected_size{group_by_keys=%q,interval=%q,mode=%q}`, groupByKeysLabel, cfg.Interval, cfg.Mode), func() float64 {
+	e.metricsSet.NewGauge(fmt.Sprintf(`vmestimator_estimator_group_rejected_size{group_by_keys=%q,interval=%q%s}`, groupByKeysLabel, cfg.Interval, staticLabels), func() float64 {
 		return float64(e.groupSize.totalRejected())
 	})
 
@@ -123,10 +125,10 @@ func newEstimator(cfg EstimatorConfig) (*estimator, error) {
 		e.buckets[i] = eb
 	}
 
-	e.metricsSet.NewGauge(fmt.Sprintf(`vmestimator_estimator_group_limit{%s,interval=%q,mode=%q}`, groupByKeysLabel, cfg.Interval, cfg.Mode), func() float64 {
+	e.metricsSet.NewGauge(fmt.Sprintf(`vmestimator_estimator_group_limit{%s,interval=%q%s}`, groupByKeysLabel, cfg.Interval, staticLabels), func() float64 {
 		return float64(e.groupSize.limit)
 	})
-	e.metricsSet.NewGauge(fmt.Sprintf(`vmestimator_estimator_group_size{%s,interval=%q,mode=%q}`, groupByKeysLabel, cfg.Interval, cfg.Mode), func() float64 {
+	e.metricsSet.NewGauge(fmt.Sprintf(`vmestimator_estimator_group_size{%s,interval=%q%s}`, groupByKeysLabel, cfg.Interval, staticLabels), func() float64 {
 		return float64(e.groupSize.totalSize())
 	})
 
@@ -141,7 +143,7 @@ func newEstimator(cfg EstimatorConfig) (*estimator, error) {
 	return e, nil
 }
 
-func estimatorID(labels map[string]string, groupBy []string, interval time.Duration, filter, mode string) string {
+func estimatorID(labels map[string]string, groupBy []string, interval time.Duration, filter string) string {
 	groupByKey := `__global__`
 	if len(groupBy) > 0 {
 		groupByKey = strings.Join(groupBy, ",")
@@ -164,7 +166,7 @@ func estimatorID(labels map[string]string, groupBy []string, interval time.Durat
 		labelsKey = b.String()
 	}
 
-	return fmt.Sprintf("\u0000labels=%s\u0000group_by=%s\u0000interval=%v\u0000filter=%v\u0000mode=%s", labelsKey, groupByKey, interval, filter, mode)
+	return fmt.Sprintf("\u0000labels=%s\u0000group_by=%s\u0000interval=%v\u0000filter=%v", labelsKey, groupByKey, interval, filter)
 }
 
 func (e *estimator) stop() {
@@ -316,7 +318,6 @@ func (e *estimator) toSnapshot(cb func(s *snapshot) error) error {
 		s.Sketches[0] = SnapshotSketch{Sketch: resSK}
 		s.ID = e.id
 		s.Interval = eb0.interval
-		s.Mode = e.cfg.Mode
 		s.CalculateChurn = eb0.calculateChurn
 		s.Filter = eb0.filter
 		s.Labels = eb0.labels
@@ -332,7 +333,6 @@ func (e *estimator) toSnapshot(cb func(s *snapshot) error) error {
 	s.GroupLimit = eb0.groupSize.limit
 	s.GroupBy = eb0.groupBy
 	s.Interval = eb0.interval
-	s.Mode = e.cfg.Mode
 	s.CalculateChurn = eb0.calculateChurn
 	s.Filter = eb0.filter
 	s.Labels = eb0.labels
@@ -419,7 +419,6 @@ func (e *estimator) writeMetrics(w io.Writer) {
 		s := &snapshot{
 			GroupBy:        eb0.groupBy,
 			Interval:       eb0.interval,
-			Mode:           e.cfg.Mode,
 			Filter:         eb0.filter,
 			Labels:         eb0.labels,
 			GroupLimit:     eb0.groupSize.limit,

@@ -95,7 +95,7 @@ func (cfg *Config) prepare() error {
 		}
 		// Streams with the same labels, group_by, interval and filter produce identical time series,
 		// even if their modes differ, since gauge and counter estimates share the metric name.
-		id := estimatorID(ec.Labels, ec.GroupBy, ec.Interval, ec.Filter, modeGauge)
+		id := estimatorID(ec.Labels, ec.GroupBy, ec.Interval, ec.Filter)
 		if j, ok := ids[id]; ok {
 			return fmt.Errorf("streams #%d and #%d have the same labels, group_by, interval and filter; such streams produce identical time series; "+
 				"add a static label to one of them (e.g. `labels: {mode: counter}`) to tell them apart", j+1, i+1)
@@ -195,7 +195,7 @@ func loadConfig(cfg *Config, dedup *deduplicator) (bool, error) {
 	es := make([]*estimator, 0, len(cfg.Streams))
 	var created []*estimator
 	for _, ec := range cfg.Streams {
-		id := estimatorID(ec.Labels, ec.GroupBy, ec.Interval, ec.Filter, ec.Mode)
+		id := estimatorID(ec.Labels, ec.GroupBy, ec.Interval, ec.Filter)
 		// An estimator with changed settings is re-created, since its state depends on them.
 		if e := removed[id]; e != nil && reflect.DeepEqual(e.cfg, ec) {
 			es = append(es, e)

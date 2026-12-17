@@ -193,7 +193,7 @@ func TestCounterModeEstimate(t *testing.T) {
 cardinality_estimate{interval="24h0m0s",filter="",group_by_keys="__name__",group_by_values="foo",by__name__="foo"} 20
 cardinality_estimate{interval="24h0m0s",filter="",group_by_keys="__name__",group_by_values="bar",by__name__="bar"} 30
 cardinality_estimate{interval="24h0m0s",filter="",group_by_keys="__group__",group_by_values="__name__"} 2
-vmestimator_estimator_group_limit{interval="24h0m0s",filter="",mode="counter",group_by_keys="__group__",group_by_values="__name__"} 100
+vmestimator_estimator_group_limit{interval="24h0m0s",filter="",group_by_keys="__group__",group_by_values="__name__"} 100
 `, write(ge))
 
 	// groups not seen after the boundary are gone, and their slots are released for the group limit
@@ -202,19 +202,10 @@ vmestimator_estimator_group_limit{interval="24h0m0s",filter="",mode="counter",gr
 	assertMetricsSame(t, "", `
 cardinality_estimate{interval="24h0m0s",filter="",group_by_keys="__name__",group_by_values="foo",by__name__="foo"} 5
 cardinality_estimate{interval="24h0m0s",filter="",group_by_keys="__group__",group_by_values="__name__"} 1
-vmestimator_estimator_group_limit{interval="24h0m0s",filter="",mode="counter",group_by_keys="__group__",group_by_values="__name__"} 100
+vmestimator_estimator_group_limit{interval="24h0m0s",filter="",group_by_keys="__group__",group_by_values="__name__"} 100
 `, write(ge))
 	if size := ge.groupSize.totalSize(); size != 1 {
 		t.Fatalf("unexpected group size after the boundary; got %d; want 1", size)
-	}
-}
-
-func TestCounterModeEstimatorID(t *testing.T) {
-	gauge := estimatorID(nil, []string{"__name__"}, 24*time.Hour, "", modeGauge)
-	counter := estimatorID(nil, []string{"__name__"}, 24*time.Hour, "", modeCounter)
-	// snapshots of gauge and counter streams must not be merged, e.g. while nodes run different configs during a rollout
-	if gauge == counter {
-		t.Fatalf("gauge and counter streams must have different ids; got %q", gauge)
 	}
 }
 

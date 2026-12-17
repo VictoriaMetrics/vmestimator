@@ -26,7 +26,7 @@ func newSnapshots() *snapshots {
 func (ss *snapshots) add(newS *snapshot) {
 	// Snapshots from older vmestimator versions have no ID; generate it from the snapshot fields.
 	if newS.ID == "" {
-		newS.ID = estimatorID(newS.Labels, newS.GroupBy, newS.Interval, newS.Filter, newS.Mode)
+		newS.ID = estimatorID(newS.Labels, newS.GroupBy, newS.Interval, newS.Filter)
 	}
 
 	ss.mu.Lock()
@@ -64,8 +64,6 @@ type snapshot struct {
 	CalculateChurn bool
 	Labels         map[string]string
 	Filter         string
-	// Mode is modeGauge or modeCounter.
-	Mode string
 
 	GroupBy         []string
 	GroupLimit      int64
@@ -129,7 +127,6 @@ func (s *snapshot) merge(other *snapshot) {
 
 	s.ID = other.ID
 	s.Interval = other.Interval
-	s.Mode = other.Mode
 	s.CalculateChurn = s.CalculateChurn || other.CalculateChurn
 	s.Filter = other.Filter
 	for k, v := range other.Labels {
@@ -239,7 +236,7 @@ func (s *snapshot) writeGroupSizeAndLimit(w io.Writer, groupSize int64) error {
 	}
 
 	tmpBuf = tmpBuf[:0]
-	tmpBuf = appendGroupLimitMetric(tmpBuf, s.GroupBy, s.Interval, s.Filter, s.Mode)
+	tmpBuf = appendGroupLimitMetric(tmpBuf, s.Labels, s.GroupBy, s.Interval, s.Filter)
 	tmpBuf = strconv.AppendInt(tmpBuf, s.GroupLimit, 10)
 	tmpBuf = append(tmpBuf, "\n"...)
 	if _, err := w.Write(tmpBuf); err != nil {
@@ -268,8 +265,7 @@ func (s *snapshot) writeDroppedMetric(w io.Writer, dropped uint64) error {
 	tmpBuf = strconv.AppendQuote(tmpBuf, s.Interval.String())
 	tmpBuf = append(tmpBuf, `,filter=`...)
 	tmpBuf = strconv.AppendQuote(tmpBuf, s.Filter)
-	tmpBuf = append(tmpBuf, `,mode=`...)
-	tmpBuf = strconv.AppendQuote(tmpBuf, s.Mode)
+	tmpBuf = appendStaticLabels(tmpBuf, s.Labels)
 	tmpBuf = append(tmpBuf, `,`...)
 	tmpBuf = appendGroupByKeysLabel(tmpBuf, `group_by_keys`, s.GroupBy)
 	tmpBuf = append(tmpBuf, `} `...)
@@ -286,7 +282,6 @@ func (s *snapshot) reset() {
 	s.GroupLimit = 0
 	s.GroupRejectSize = 0
 	s.Interval = 0
-	s.Mode = ""
 	s.CalculateChurn = false
 	s.Filter = ""
 	s.GroupBy = s.GroupBy[:0]
@@ -314,15 +309,14 @@ func appendCardinalityEstimateGroupSizeMetric(buf []byte, metricPrefix string, k
 }
 
 // appendGroupLimitMetric produces:
-// 'vmestimator_estimator_group_limit{group_by_keys="fooKey,barKey",interval="5m"} '
-func appendGroupLimitMetric(buf []byte, keys []string, interval time.Duration, filter, mode string) []byte {
+// 'vmestimator_estimator_group_limit{interval="5m",filter="",fooLabel="fooVal",group_by_keys="__group__",group_by_values="fooKey,barKey"} '
+func appendGroupLimitMetric(buf []byte, labels map[string]string, keys []string, interval time.Duration, filter string) []byte {
 	buf = buf[:0]
 	buf = append(buf, `vmestimator_estimator_group_limit{interval=`...)
 	buf = strconv.AppendQuote(buf, interval.String())
 	buf = append(buf, `,filter=`...)
 	buf = strconv.AppendQuote(buf, filter)
-	buf = append(buf, `,mode=`...)
-	buf = strconv.AppendQuote(buf, mode)
+	buf = appendStaticLabels(buf, labels)
 	buf = append(buf, `,group_by_keys="__group__",`...)
 	buf = appendGroupByKeysLabel(buf, `group_by_values`, keys)
 	buf = append(buf, `} `...)
@@ -401,21 +395,28 @@ func appendCardinalityEstimateMetricPrefix(buf []byte, labels map[string]string,
 	buf = strconv.AppendQuote(buf, interval.String())
 	buf = append(buf, ",filter="...)
 	buf = strconv.AppendQuote(buf, filter)
+	buf = appendStaticLabels(buf, labels)
+	return buf
+}
 
-	if len(labels) > 0 {
-		keys := make([]string, 0, len(labels))
-		for k := range labels {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
-		for _, k := range keys {
-			buf = append(buf, ',')
-			buf = append(buf, k...)
-			buf = append(buf, '=')
-			buf = strconv.AppendQuote(buf, labels[k])
-		}
+// appendStaticLabels appends the stream static labels sorted by name, each prefixed with a comma:
+// ',fooKey="fooVal",barKey="barVal"'
+func appendStaticLabels(buf []byte, labels map[string]string) []byte {
+	if len(labels) == 0 {
+		return buf
 	}
 
+	keys := make([]string, 0, len(labels))
+	for k := range labels {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		buf = append(buf, ',')
+		buf = append(buf, k...)
+		buf = append(buf, '=')
+		buf = strconv.AppendQuote(buf, labels[k])
+	}
 	return buf
 }
 
