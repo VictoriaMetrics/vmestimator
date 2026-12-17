@@ -26,9 +26,6 @@ type estimator struct {
 	// It is passed to snapshots so they can be merged across vmestimator instances.
 	id string
 
-	// cfg is the config the estimator was created from.
-	cfg EstimatorConfig
-
 	groupBy        []string
 	groupSize      *groupSize
 	compiledFilter compiledFilter
@@ -43,6 +40,10 @@ type estimator struct {
 	insertTotal *metrics.Counter
 
 	stopCh chan struct{}
+
+	// cfg is the config the estimator was created from.
+	// It is kept after the fields used on the insert path, so its size doesn't shift them.
+	cfg EstimatorConfig
 }
 
 func newEstimator(cfg EstimatorConfig) (*estimator, error) {
@@ -90,7 +91,7 @@ func newEstimator(cfg EstimatorConfig) (*estimator, error) {
 	}
 
 	groupByKeysLabel := appendGroupByKeysLabel(make([]byte, 0, 128), `group_by_values`, cfg.GroupBy)
-	// static labels tell apart metrics of streams that differ only in labels
+	// static labels tell apart metrics of streams that differ only in labels, e.g. gauge and counter streams
 	staticLabels := appendStaticLabels(nil, cfg.Labels)
 	e.insertTotal = e.metricsSet.NewCounter(
 		fmt.Sprintf(`vmestimator_estimator_insert_total{%s,interval=%q,filter=%q%s}`, groupByKeysLabel, cfg.Interval, cfg.Filter, staticLabels),
@@ -132,7 +133,11 @@ func newEstimator(cfg EstimatorConfig) (*estimator, error) {
 		return float64(e.groupSize.totalSize())
 	})
 
-	go e.runRotation(cfg.Interval)
+	if cfg.Mode == modeCounter {
+		go e.runCounterResets(cfg.Interval)
+	} else {
+		go e.runRotation(cfg.Interval)
+	}
 
 	metrics.RegisterSet(e.metricsSet)
 
@@ -440,16 +445,36 @@ func (e *estimator) runRotation(interval time.Duration) {
 	for {
 		// Align next tick to a fixed grid of bucketInterval since Unix epoch,
 		// so rotations happen at the same absolute times regardless of startup time.
+		// Wait the whole period when now is exactly at a tick, otherwise the tick just handled
+		// would rotate the next bucket again with zero wait.
 		now := time.Now().UnixNano()
 		waitNs := period - now%period
-		if waitNs == period {
-			waitNs = 0
-		}
 		t := time.NewTimer(time.Duration(waitNs))
 		select {
 		case <-t.C:
 			e.buckets[bucketIdx].rotate()
 			bucketIdx = (bucketIdx + 1) % len(e.buckets)
+		case <-e.stopCh:
+			t.Stop()
+			return
+		}
+	}
+}
+
+// runCounterResets resets all buckets at once at every interval boundary aligned to the Unix epoch,
+// e.g. at 00:00 UTC every day for a 24h interval.
+func (e *estimator) runCounterResets(interval time.Duration) {
+	period := int64(interval)
+	for {
+		// Wait the whole period when now is exactly at a boundary, see runRotation.
+		now := time.Now().UnixNano()
+		waitNs := period - now%period
+		t := time.NewTimer(time.Duration(waitNs))
+		select {
+		case <-t.C:
+			for _, eb := range e.buckets {
+				eb.reset()
+			}
 		case <-e.stopCh:
 			t.Stop()
 			return
@@ -483,7 +508,10 @@ func (eb *estimatorBucket) reset() {
 	defer eb.mu.Unlock()
 
 	if len(eb.groupBy) == 0 {
-		eb.prevSketch.Reset()
+		// prevSketch is nil until the first rotation, and always in counter mode.
+		if eb.prevSketch != nil {
+			eb.prevSketch.Reset()
+		}
 		eb.sketch.Reset()
 		return
 	}
