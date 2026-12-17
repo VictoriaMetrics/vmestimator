@@ -94,9 +94,9 @@ func newEstimator(cfg EstimatorConfig) (*estimator, error) {
 	// static labels tell apart metrics of streams that differ only in labels, e.g. gauge and counter streams
 	staticLabels := appendStaticLabels(nil, cfg.Labels)
 	e.insertTotal = e.metricsSet.NewCounter(
-		fmt.Sprintf(`vmestimator_estimator_insert_total{%s,interval=%q%s}`, groupByKeysLabel, cfg.Interval, staticLabels),
+		fmt.Sprintf(`vmestimator_estimator_insert_total{%s,interval=%q,filter=%q%s}`, groupByKeysLabel, cfg.Interval, cfg.Filter, staticLabels),
 	)
-	e.metricsSet.NewGauge(fmt.Sprintf(`vmestimator_estimator_group_rejected_size{%s,interval=%q%s}`, groupByKeysLabel, cfg.Interval, staticLabels), func() float64 {
+	e.metricsSet.NewGauge(fmt.Sprintf(`vmestimator_estimator_group_rejected_size{%s,interval=%q,filter=%q%s}`, groupByKeysLabel, cfg.Interval, cfg.Filter, staticLabels), func() float64 {
 		return float64(e.groupSize.totalRejected())
 	})
 
@@ -129,7 +129,7 @@ func newEstimator(cfg EstimatorConfig) (*estimator, error) {
 	e.metricsSet.NewGauge(strings.TrimSuffix(string(groupLimitMetric), " "), func() float64 {
 		return float64(e.groupSize.limit)
 	})
-	e.metricsSet.NewGauge(fmt.Sprintf(`vmestimator_estimator_group_size{%s,interval=%q%s}`, groupByKeysLabel, cfg.Interval, staticLabels), func() float64 {
+	e.metricsSet.NewGauge(fmt.Sprintf(`vmestimator_estimator_group_size{%s,interval=%q,filter=%q%s}`, groupByKeysLabel, cfg.Interval, cfg.Filter, staticLabels), func() float64 {
 		return float64(e.groupSize.totalSize())
 	})
 
