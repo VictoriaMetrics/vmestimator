@@ -91,9 +91,9 @@ func newEstimator(cfg EstimatorConfig) (*estimator, error) {
 
 	groupByKeysLabel := appendGroupByKeysLabel(make([]byte, 0, 128), `group_by_values`, cfg.GroupBy)
 	e.insertTotal = e.metricsSet.NewCounter(
-		fmt.Sprintf(`vmestimator_estimator_insert_total{%s,interval=%q}`, groupByKeysLabel, cfg.Interval),
+		fmt.Sprintf(`vmestimator_estimator_insert_total{%s,interval=%q,filter=%q}`, groupByKeysLabel, cfg.Interval, cfg.Filter),
 	)
-	e.metricsSet.NewGauge(fmt.Sprintf(`vmestimator_estimator_group_rejected_size{%s,interval=%q}`, groupByKeysLabel, cfg.Interval), func() float64 {
+	e.metricsSet.NewGauge(fmt.Sprintf(`vmestimator_estimator_group_rejected_size{%s,interval=%q,filter=%q}`, groupByKeysLabel, cfg.Interval, cfg.Filter), func() float64 {
 		return float64(e.groupSize.totalRejected())
 	})
 
@@ -126,7 +126,7 @@ func newEstimator(cfg EstimatorConfig) (*estimator, error) {
 	e.metricsSet.NewGauge(strings.TrimSuffix(string(groupLimitMetric), " "), func() float64 {
 		return float64(e.groupSize.limit)
 	})
-	e.metricsSet.NewGauge(fmt.Sprintf(`vmestimator_estimator_group_size{%s,interval=%q}`, groupByKeysLabel, cfg.Interval), func() float64 {
+	e.metricsSet.NewGauge(fmt.Sprintf(`vmestimator_estimator_group_size{%s,interval=%q,filter=%q}`, groupByKeysLabel, cfg.Interval, cfg.Filter), func() float64 {
 		return float64(e.groupSize.totalSize())
 	})
 
