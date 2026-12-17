@@ -308,9 +308,8 @@ func appendCardinalityEstimateGroupSizeMetric(buf []byte, metricPrefix string, k
 }
 
 // appendGroupLimitMetric produces:
-// 'vmestimator_estimator_group_limit{group_by_keys="fooKey,barKey",interval="5m"} '
+// 'vmestimator_estimator_group_limit{interval="5m",filter="",group_by_keys="__group__",group_by_values="fooKey,barKey"} '
 func appendGroupLimitMetric(buf []byte, keys []string, interval time.Duration, filter string) []byte {
-	buf = buf[:0]
 	buf = append(buf, `vmestimator_estimator_group_limit{interval=`...)
 	buf = strconv.AppendQuote(buf, interval.String())
 	buf = append(buf, `,filter=`...)
