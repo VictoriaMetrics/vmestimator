@@ -464,8 +464,12 @@ func (e *estimator) runRotation(interval time.Duration) {
 // runCounterResets resets all buckets at once at every interval boundary aligned to the Unix epoch,
 // e.g. at 00:00 UTC every day for a 24h interval.
 func (e *estimator) runCounterResets(interval time.Duration) {
+	period := int64(interval)
 	for {
-		t := time.NewTimer(counterResetWait(time.Now(), interval))
+		// Wait the whole period when now is exactly at a boundary, see runRotation.
+		now := time.Now().UnixNano()
+		waitNs := period - now%period
+		t := time.NewTimer(time.Duration(waitNs))
 		select {
 		case <-t.C:
 			for _, eb := range e.buckets {
@@ -476,13 +480,6 @@ func (e *estimator) runCounterResets(interval time.Duration) {
 			return
 		}
 	}
-}
-
-// counterResetWait returns the duration from now until the next interval boundary aligned to the Unix epoch.
-// It returns the whole interval when now is exactly at a boundary.
-func counterResetWait(now time.Time, interval time.Duration) time.Duration {
-	period := int64(interval)
-	return time.Duration(period - now.UnixNano()%period)
 }
 
 type estimatorBucket struct {
