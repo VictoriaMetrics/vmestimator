@@ -90,10 +90,12 @@ func newEstimator(cfg EstimatorConfig) (*estimator, error) {
 	}
 
 	groupByKeysLabel := appendGroupByKeysLabel(make([]byte, 0, 128), `group_by_values`, cfg.GroupBy)
+	// static labels tell apart metrics of streams that differ only in labels
+	staticLabels := appendStaticLabels(nil, cfg.Labels)
 	e.insertTotal = e.metricsSet.NewCounter(
-		fmt.Sprintf(`vmestimator_estimator_insert_total{%s,interval=%q,filter=%q}`, groupByKeysLabel, cfg.Interval, cfg.Filter),
+		fmt.Sprintf(`vmestimator_estimator_insert_total{%s,interval=%q,filter=%q%s}`, groupByKeysLabel, cfg.Interval, cfg.Filter, staticLabels),
 	)
-	e.metricsSet.NewGauge(fmt.Sprintf(`vmestimator_estimator_group_rejected_size{%s,interval=%q,filter=%q}`, groupByKeysLabel, cfg.Interval, cfg.Filter), func() float64 {
+	e.metricsSet.NewGauge(fmt.Sprintf(`vmestimator_estimator_group_rejected_size{%s,interval=%q,filter=%q%s}`, groupByKeysLabel, cfg.Interval, cfg.Filter, staticLabels), func() float64 {
 		return float64(e.groupSize.totalRejected())
 	})
 
@@ -122,11 +124,11 @@ func newEstimator(cfg EstimatorConfig) (*estimator, error) {
 		e.buckets[i] = eb
 	}
 
-	groupLimitMetric := appendGroupLimitMetric(nil, cfg.GroupBy, cfg.Interval, cfg.Filter)
+	groupLimitMetric := appendGroupLimitMetric(nil, cfg.Labels, cfg.GroupBy, cfg.Interval, cfg.Filter)
 	e.metricsSet.NewGauge(strings.TrimSuffix(string(groupLimitMetric), " "), func() float64 {
 		return float64(e.groupSize.limit)
 	})
-	e.metricsSet.NewGauge(fmt.Sprintf(`vmestimator_estimator_group_size{%s,interval=%q,filter=%q}`, groupByKeysLabel, cfg.Interval, cfg.Filter), func() float64 {
+	e.metricsSet.NewGauge(fmt.Sprintf(`vmestimator_estimator_group_size{%s,interval=%q,filter=%q%s}`, groupByKeysLabel, cfg.Interval, cfg.Filter, staticLabels), func() float64 {
 		return float64(e.groupSize.totalSize())
 	})
 
