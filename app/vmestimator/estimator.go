@@ -96,7 +96,7 @@ func newEstimator(cfg EstimatorConfig) (*estimator, error) {
 	e.insertTotal = e.metricsSet.NewCounter(
 		fmt.Sprintf(`vmestimator_estimator_insert_total{%s,interval=%q%s}`, groupByKeysLabel, cfg.Interval, staticLabels),
 	)
-	e.metricsSet.NewGauge(fmt.Sprintf(`vmestimator_estimator_group_rejected_size{group_by_keys=%q,interval=%q%s}`, groupByKeysLabel, cfg.Interval, staticLabels), func() float64 {
+	e.metricsSet.NewGauge(fmt.Sprintf(`vmestimator_estimator_group_rejected_size{%s,interval=%q%s}`, groupByKeysLabel, cfg.Interval, staticLabels), func() float64 {
 		return float64(e.groupSize.totalRejected())
 	})
 
